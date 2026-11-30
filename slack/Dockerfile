@@ -12,29 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-FROM us-docker.pkg.dev/artifact-foundry-prod/docker-3p-trusted/golang@sha256:11fd8f7f63db3b6fb198797042ba4c40a4a34dc83325d3328ca3bc4bb7726786 AS build-env
+FROM golang@sha256:957952ae74dc010608717144399a59a2c6e82ea03d63be1c7ff6577c5a135f93 AS build-env
 COPY . /go-src/
 WORKDIR /go-src/slack
 ENV CGO_ENABLED=0
 RUN go test /go-src/slack
 RUN go build -o /go-app .
-
-# From the Cloud Run docs:
-# https://cloud.google.com/run/docs/tutorials/pubsub#looking_at_the_code
-# Use the official Debian slim image for a lean production container.
-# https://hub.docker.com/_/debian
-# https://docs.docker.com/develop/develop-images/multistage-build/#use-multi-stage-builds
-FROM debian:buster-slim
-# Modify sources.list to point to the Debian archive
-RUN sed -i 's|deb.debian.org|archive.debian.org|g' /etc/apt/sources.list && \
-    sed -i 's|security.debian.org|archive.debian.org/debian-security|g' /etc/apt/sources.list && \
-    sed -i '/buster-updates/d' /etc/apt/sources.list && \
-    echo "deb http://archive.debian.org/debian buster-updates main contrib non-free" >> /etc/apt/sources.list && \
-    set -x && \
-    apt-get update --allow-releaseinfo-change && \
-    DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates && \
-    rm -rf /var/lib/apt/lists/*
-
 
 FROM gcr.io/distroless/base
 COPY --from=build-env /go-app /
